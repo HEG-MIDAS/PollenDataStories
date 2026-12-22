@@ -133,12 +133,13 @@ body {
 
 .quiz-title {
     margin-top: 15px;
-    font-size: 2.9em;
+    font-size: clamp(1.9rem, 7vw, 2.9em);
     line-height: 1em;
 }
 
 .button-quiz {
     width: 20em;
+    max-width: 100%;
     margin: auto;
     margin-bottom: 2em;
 }

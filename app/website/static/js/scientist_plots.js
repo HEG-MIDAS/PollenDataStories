@@ -166,6 +166,74 @@ function readingDateAndFirstDay(pollenArray) {
     return {"date": dateArray, "firstday": firstdayArray};
 }
 
+//////////////////////////////////////////////////////////////////////////////////////////////////////
+// Responsive plots: on narrow containers (phones) titles are wrapped, the legend goes below the plot
+// and the margins are smaller. Wider containers keep the original layout.
+//////////////////////////////////////////////////////////////////////////////////////////////////////
+
+const NARROWPLOTWIDTH = 600;
+
+// Splits a text in lines of maxChars characters at most (words are never cut)
+function wrapPlotText(text, maxChars) {
+    let lines = [];
+    let line = "";
+    text.split(" ").forEach(word => {
+        if (line !== "" && (line + " " + word).length > maxChars) {
+            lines.push(line);
+            line = word;
+        }
+        else {
+            line = line === "" ? word : line + " " + word;
+        }
+    });
+    lines.push(line);
+    return lines.join("<br>");
+}
+
+// Returns a copy of the layout adapted to the width of the plot container
+function adaptPlotLayout(divId, layout, narrowHeight) {
+    let adaptedLayout = JSON.parse(JSON.stringify(layout));
+    let width = document.getElementById(divId).clientWidth;
+    if (width >= NARROWPLOTWIDTH) {
+        return adaptedLayout;
+    }
+
+    let titleFontSize = 14;
+    let title = wrapPlotText(layout.title, Math.floor((width - 20) / (titleFontSize * 0.6)));
+    let maxYTitleLines = 1;
+    Object.keys(adaptedLayout).filter(key => key.startsWith("yaxis") && typeof adaptedLayout[key].title === "string").forEach(key => {
+        let yTitle = wrapPlotText(adaptedLayout[key].title, 28);
+        maxYTitleLines = Math.max(maxYTitleLines, yTitle.split("<br>").length);
+        adaptedLayout[key].title = {text: yTitle, font: {size: 12}};
+    });
+
+    adaptedLayout.title = {text: title, font: {size: titleFontSize}};
+    adaptedLayout.legend = {orientation: "h", x: 0, xanchor: "left", y: -0.15, yanchor: "top"};
+    adaptedLayout.margin = {l: 40 + 15 * maxYTitleLines, r: 15, t: 50 + 18 * title.split("<br>").length, b: 40};
+    adaptedLayout.height = narrowHeight;
+    return adaptedLayout;
+}
+
+// Draws the plot and adapts it again when the window is resized across the narrow/wide limit
+function newResponsivePlot(divId, data, layout, narrowHeight) {
+    const config = {responsive: true};
+    let currentLayout = JSON.stringify(adaptPlotLayout(divId, layout, narrowHeight));
+    Plotly.newPlot(divId, data, JSON.parse(currentLayout), config);
+
+    let resizeTimer;
+    window.addEventListener("resize", function() {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function() {
+            let newLayout = JSON.stringify(adaptPlotLayout(divId, layout, narrowHeight));
+            if (newLayout !== currentLayout) {
+                currentLayout = newLayout;
+                // Full redraw so that the margins are computed again for the new legend position
+                Plotly.newPlot(divId, data, JSON.parse(newLayout), config);
+            }
+        }, 300);
+    });
+}
+
 function meanPollenEvolution(ambroisieArray, bouleauArray, gramineesArray) {
     let ambroisieReadObj = readingDateAndAvg(ambroisieArray);
     let bouleauReadObj = readingDateAndAvg(bouleauArray);
@@ -252,7 +320,7 @@ function meanPollenEvolution(ambroisieArray, bouleauArray, gramineesArray) {
     };
 
     // Display using Plotly
-    Plotly.newPlot("scientistMeanPollenEvolution", data, layout);
+    newResponsivePlot("scientistMeanPollenEvolution", data, layout, 540);
 }
 
 meanPollenEvolution(ambroisieArray, bouleauArray, gramineesArray)
@@ -343,7 +411,7 @@ function firstDayPollenEvolution() {
         title: "Evolution du premier jour de pollen au fil des années depuis 1994"
       };
       
-      Plotly.newPlot('scientistFirstDayPollenEvolution', data, layout);
+      newResponsivePlot('scientistFirstDayPollenEvolution', data, layout, 540);
 }
 
 firstDayPollenEvolution()
@@ -551,7 +619,7 @@ function meanPPMEvolution(ppmRuralArray) {
     title: "Evolution de la moyenne des particules fines depuis 2011 [μg/m³]"
     };
       
-    Plotly.newPlot('scientistMeanPPMEvolution', data, layout);
+    newResponsivePlot('scientistMeanPPMEvolution', data, layout, 820);
       
 }
 
