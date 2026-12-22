@@ -40,18 +40,20 @@ class PPMYEARBUTTON {
         this.sketch.noStroke();
         this.sketch.textAlign(this.sketch.CENTER, this.sketch.CENTER);
         
-        if (document.querySelector("body").offsetWidth > 700) {
+        // Text size fitted to the width of the button (narrow buttons on phones)
+        if (this.width >= 60) {
             this.sketch.textSize(18);
         }
         else {
-            this.sketch.textSize(11);
+            this.sketch.textSize(13);
         }
 
         this.sketch.text(this.year.toString(), this.posX + this.width/2, this.posY + this.height/2);
     }
 
-    resize(width, posX, posY) {
+    resize(width, posX, posY, height = this.height) {
         this.width = width;
+        this.height = height;
         this.posX = posX;
         this.posY = posY;
     }

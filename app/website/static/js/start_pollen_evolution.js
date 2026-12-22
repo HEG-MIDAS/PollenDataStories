@@ -1,4 +1,7 @@
 const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+// Abbreviations used when the timeline is too narrow for the full names (phones)
+const MONTHS_SHORT = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
+const MONTHS_SHORT_MAX_WIDTH = 600;
 const NBDAYSYEAR = 360;
 
 let currentStartingYear = 1994;
@@ -145,8 +148,9 @@ let canvasStartingEvolution = function(sketch){
         namePollenAmbroisie.addClass("namePollen");
 
         for (let i = 0; i < 12; i++) {
-            monthP.push(sketch.createP(MONTHS[i]));
+            monthP.push(sketch.createP(canvasWidth < MONTHS_SHORT_MAX_WIDTH ? MONTHS_SHORT[i] : MONTHS[i]));
             monthP[i].parent("#pollenStartingEvolutionVisualizer");
+            monthP[i].style('white-space', 'nowrap');
             if (document.querySelector("body").offsetWidth > 700) {
                 monthP[i].style('font-size', '14px');
             }
@@ -255,11 +259,16 @@ let canvasStartingEvolution = function(sketch){
 
     }
     sketch.windowResized = function() {
+        // Resize events can arrive before the end of the setup
+        if (monthP.length < 12) {
+            return;
+        }
         // rezising canvas with new width
         canvasWidth = document.querySelector("#pollenStartingEvolutionVisualizer").offsetWidth
         sketch.resizeCanvas(canvasWidth, canvasH);
 
         for (let i = 0; i < 12; i++) {
+            monthP[i].html(canvasWidth < MONTHS_SHORT_MAX_WIDTH ? MONTHS_SHORT[i] : MONTHS[i]);
             if (document.querySelector("body").offsetWidth > 700) {
                 monthP[i].style('font-size', '14px');
             }

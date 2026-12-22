@@ -5,6 +5,8 @@
 // CONSTANTS
 const CANVASHEIGTH = 400;
 const MARGINTEXT = 25;
+// Below this gradient width the category labels of the legend use the compact (small) layout
+const LEGENDCOMPACTWIDTH = 300;
 
 // Colors the particles can be depending on the number of particles displayed
 const COLORSPARTICLE = ["#FEF001", "#FFCE03", "#FD9A01", "#FD6104", "#FF2C05", "#F00505"]
@@ -152,13 +154,13 @@ function drawCatBouleau(sketch, gX, gY, gWidth, gHeigth, xCoordinate, yCoordinat
     sketch.drawingContext.setLineDash([0.5, 3]);
     sketch.line(gX2Fit, gY-rectOverflow/2, gX2Fit, gY+rectOverflow*3+2);
 
-    if (document.querySelector("body").offsetWidth > 700) {
+    if (gWidth > LEGENDCOMPACTWIDTH) {
         intensiteBouleau.style('font-size', '14px');
         intensiteBouleau.html("moyen &ensp; fort");
         intensiteBouleau.position(xCoordinate+gX2Fit-(intensiteBouleau.size().width/2)-12, yCoordinate+rectOverflow*2+10)
     }
     else {
-        intensiteBouleau.style('font-size', '11px');
+        intensiteBouleau.style('font-size', gWidth < 100 ? '10px' : '11px');
         intensiteBouleau.html("moyen &thinsp; fort");
         intensiteBouleau.position(xCoordinate+gX2Fit-(intensiteBouleau.size().width/2)-8, yCoordinate+rectOverflow*2+10)
     }
@@ -187,7 +189,7 @@ function drawCatAmbroisie(sketch, gX, gY, gWidth, gHeigth, xCoordinate, yCoordin
     sketch.drawingContext.setLineDash([0.5, 3]);
     sketch.line(gX2Fit2, gY-rectOverflow/2, gX2Fit2, gY+rectOverflow*3+2);
 
-    if (document.querySelector("body").offsetWidth > 700) {
+    if (gWidth > LEGENDCOMPACTWIDTH) {
         intensiteAmbroisie.style('font-size', '14px');
         intensiteAmbroisie.html("faible &ensp; moyen");
         intensiteAmbroisie.position(xCoordinate+gX2Fit-(intensiteAmbroisie.size().width/2)+5, yCoordinate+rectOverflow*2+10)
@@ -197,11 +199,11 @@ function drawCatAmbroisie(sketch, gX, gY, gWidth, gHeigth, xCoordinate, yCoordin
         intensiteAmbroisie2.position(xCoordinate+gX2Fit2-(intensiteAmbroisie2.size().width/2)-12, yCoordinate+rectOverflow*2+10)
     }
     else {
-        intensiteAmbroisie.style('font-size', '11px');
+        intensiteAmbroisie.style('font-size', gWidth < 100 ? '10px' : '11px');
         intensiteAmbroisie.html("faible &thinsp; moyen");
         intensiteAmbroisie.position(xCoordinate+gX2Fit-(intensiteAmbroisie.size().width/2)+3, yCoordinate+rectOverflow*2+10)
 
-        intensiteAmbroisie2.style('font-size', '11px');
+        intensiteAmbroisie2.style('font-size', gWidth < 100 ? '10px' : '11px');
         intensiteAmbroisie2.html("&thinsp; fort");
         intensiteAmbroisie2.position(xCoordinate+gX2Fit2+(intensiteAmbroisie2.size().width/2)-6, yCoordinate+rectOverflow*2+10)
     }
@@ -222,13 +224,13 @@ function drawCatGraminees(sketch, gX, gY, gWidth, gHeigth, xCoordinate, yCoordin
     sketch.drawingContext.setLineDash([0.5, 3]);
     sketch.line(gX2Fit, gY-rectOverflow/2, gX2Fit, gY+rectOverflow*3+2);
 
-    if (document.querySelector("body").offsetWidth > 700) {
+    if (gWidth > LEGENDCOMPACTWIDTH) {
         intensiteGraminees.style('font-size', '14px');
         intensiteGraminees.html("faible &ensp; moyen");
         intensiteGraminees.position(xCoordinate+gX2Fit-(intensiteGraminees.size().width/2)+3, yCoordinate+rectOverflow*2+10)
     }
     else {
-        intensiteGraminees.style('font-size', '11px');
+        intensiteGraminees.style('font-size', gWidth < 100 ? '10px' : '11px');
         intensiteGraminees.html("faible");
         intensiteGraminees.position(xCoordinate+gX2Fit-(intensiteGraminees.size().width)-3, yCoordinate+rectOverflow*2+10)
     }
@@ -556,21 +558,25 @@ let canvasParticlesLegend = function(sketch){
         intensiteAmbroisie.parent("#pollenEvolutionVisualizerLegend");
         intensiteAmbroisie.html("fabile &ensp; moyen");
         intensiteAmbroisie.style("color", "#6B7280");
+        intensiteAmbroisie.style("white-space", "nowrap");
 
         intensiteAmbroisie2 = sketch.createP(0);
         intensiteAmbroisie2.parent("#pollenEvolutionVisualizerLegend");
         intensiteAmbroisie2.html("moyen &ensp; fort");
         intensiteAmbroisie2.style("color", "#6B7280");
+        intensiteAmbroisie2.style("white-space", "nowrap");
 
         intensiteBouleau = sketch.createP(0);
         intensiteBouleau.parent("#pollenEvolutionVisualizerLegend");
         intensiteBouleau.html("moyen &ensp; fort");
         intensiteBouleau.style("color", "#6B7280");
+        intensiteBouleau.style("white-space", "nowrap");
 
         intensiteGraminees = sketch.createP(0);
         intensiteGraminees.parent("#pollenEvolutionVisualizerLegend");
         intensiteGraminees.html("faible &ensp; moyen");
         intensiteGraminees.style("color", "#6B7280");
+        intensiteGraminees.style("white-space", "nowrap");
 
     }
     sketch.draw = function() {

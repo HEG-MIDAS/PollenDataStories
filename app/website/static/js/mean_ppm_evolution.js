@@ -165,6 +165,53 @@ function drawPPMLimitValues(sketch, ppmMinMaxValues, xCoordinateStart, xCoordina
     sketch.drawingContext.setLineDash([0, 0]);
 }
 
+// Moves apart horizontally the value labels of a same line when they overlap (close values, narrow screens).
+// Overlapping labels are grouped and the group is centered on the mean of their positions.
+// Labels with the same text at the same place stay on top of each other.
+function spreadPPMLabels(labels, minX, maxX) {
+    let gap = 4;
+    let items = [];
+    for (let i = 0; i < labels.length; i++) {
+        let x = parseFloat(labels[i].elt.style.left);
+        let duplicate = items.find(item => item.text === labels[i].html() && Math.abs(item.x - x) < 1);
+        if (duplicate) {
+            duplicate.labels.push(labels[i]);
+        }
+        else {
+            items.push({labels: [labels[i]], text: labels[i].html(), x: x, width: labels[i].size().width});
+        }
+    }
+    items.sort((a, b) => a.x - b.x);
+
+    let groups = [];
+    for (let i = 0; i < items.length; i++) {
+        groups.push({items: [items[i]], left: items[i].x, width: items[i].width, center: items[i].x + items[i].width/2});
+        // Merging with the previous group as long as they overlap
+        while (groups.length > 1) {
+            let previous = groups[groups.length-2];
+            let current = groups[groups.length-1];
+            if (previous.left + previous.width + gap <= current.left) {
+                break;
+            }
+            let merged = previous.items.concat(current.items);
+            let center = merged.reduce((sum, item) => sum + item.x + item.width/2, 0) / merged.length;
+            let width = merged.reduce((sum, item) => sum + item.width, 0) + gap*(merged.length-1);
+            groups.splice(groups.length-2, 2, {items: merged, left: center - width/2, width: width, center: center});
+        }
+    }
+
+    for (let i = 0; i < groups.length; i++) {
+        let left = Math.min(Math.max(groups[i].left, minX), maxX - groups[i].width);
+        for (let j = 0; j < groups[i].items.length; j++) {
+            let item = groups[i].items[j];
+            for (let k = 0; k < item.labels.length; k++) {
+                item.labels[k].position(left, parseFloat(item.labels[k].elt.style.top));
+            }
+            left += item.width + gap;
+        }
+    }
+}
+
 //////////////////////////////////////////////////////////////////////////////////////////////////////
 // CANVAS
 //////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -188,6 +235,12 @@ let canvasPPMEvolution = function(sketch){
     let lineXOffset = 100;
     let imagesMargin = 50;
     let cursorInButton = false;
+    // Layout for narrow containers (phones) and position of the block of year buttons
+    let compactLayout = false;
+    let buttonsTop = 0;
+    let buttonsHeight = 0;
+    let imgRuralDisplayed, imgSuburbainDisplayed, imgUrbainDisplayed;
+    let scaleLabels = [];
     let ruralColor = "#FF0000";
     let suburbainColor = "#00FF00";
     let urbainColor = "#0000FF";
@@ -206,15 +259,55 @@ let canvasPPMEvolution = function(sketch){
         imgUrbain = sketch.loadImage('static/images/urban.jpeg');
     }
 
+    // Computes the sizes and positions from the width of the container (setup and window resizes)
+    function computeLayout() {
+        canvasWidth = document.querySelector("#ppmMeanEvolutionVisualizer").offsetWidth;
+        compactLayout = canvasWidth < 576;
+
+        buttonMargin = compactLayout ? 6 : 10;
+        buttonHeigth = compactLayout ? 40 : 50;
+        imagesMargin = compactLayout ? 10 : 50;
+
+        // Resizing copies of the images, so the originals keep their quality
+        imageSize = canvasWidth/3-imagesMargin;
+        imgRuralDisplayed = imgRural.get();
+        imgRuralDisplayed.resize(imageSize, imageSize);
+        imgSuburbainDisplayed = imgSuburbain.get();
+        imgSuburbainDisplayed.resize(imageSize, imageSize);
+        imgUrbainDisplayed = imgUrbain.get();
+        imgUrbainDisplayed.resize(imageSize, imageSize);
+
+        // Year buttons on all the width available: one row when they are wide enough, otherwise two rows
+        let nbButtons = ppmButtonYearArray.length;
+        let nbColumns = (canvasWidth-(nbButtons-1)*buttonMargin)/nbButtons >= 60 ? nbButtons : Math.ceil(nbButtons/2);
+        let nbRows = Math.ceil(nbButtons/nbColumns);
+        buttonWidth = (canvasWidth-(nbColumns-1)*buttonMargin)/nbColumns;
+        buttonsTop = imageSize+50;
+        buttonsHeight = nbRows*buttonHeigth+(nbRows-1)*buttonMargin;
+        for (let i = 0; i < nbButtons; i++) {
+            let row = Math.floor(i/nbColumns);
+            // The last row is centered when it is not full
+            let nbButtonsInRow = Math.min(nbColumns, nbButtons-row*nbColumns);
+            let rowOffset = (nbColumns-nbButtonsInRow)*(buttonWidth+buttonMargin)/2;
+            let posX = rowOffset+(i%nbColumns)*(buttonWidth+buttonMargin);
+            ppmButtonYearArray[i].resize(buttonWidth, posX, buttonsTop+row*(buttonHeigth+buttonMargin), buttonHeigth);
+        }
+
+        lineOffset = buttonsTop+buttonsHeight+50;
+        // Height fitted to the content: three lines and the legend of the limit value
+        canvasH = lineOffset+(borderHorizontalSize+50)*2+80;
+    }
+
+    // Smaller texts around the lines on narrow containers
+    function applyLabelsFontSize() {
+        for (let i = 0; i < scaleLabels.length; i++) {
+            scaleLabels[i].style("font-size", compactLayout ? "13px" : "");
+        }
+    }
+
     sketch.setup = function() {
         xCoordinate = document.querySelector("#ppmMeanEvolutionVisualizer").offsetLeft;
         yCoordinate = document.querySelector("#ppmMeanEvolutionVisualizer").offsetTop;
-
-        if (document.querySelector("body").offsetWidth < 700) {
-            buttonMargin = 5;
-            canvasH = 450;
-            imagesMargin = 10;
-        }
 
         // Setting up data
         for (let row in dataRural) {
@@ -223,27 +316,17 @@ let canvasPPMEvolution = function(sketch){
             urbainPPMArray.push(dataUrbain[row].split(','));
         }
 
+        // Creating buttons from 2011 to 2023, placed by computeLayout
+        for (let i = 2011; i < 2024; i++) {
+            ppmButtonYearArray.push(new PPMYEARBUTTON(sketch, buttonWidth, buttonHeigth, i, 0, 0));
+        }
+
         // Assigning values
-        canvasWidth = document.querySelector("#ppmMeanEvolutionVisualizer").offsetWidth;
-        
+        computeLayout();
+
         // Create canvas to display animation
         canvas = sketch.createCanvas(canvasWidth, canvasH);
         canvas.parent("#ppmMeanEvolutionVisualizer");
-
-        // Resizing images
-        imageSize = canvasWidth/3-imagesMargin;
-        imgRural.resize(imageSize, imageSize);
-        imgSuburbain.resize(imageSize, imageSize);
-        imgUrbain.resize(imageSize, imageSize);
-
-        // Creating buttons from 2011 to 2023 on all the width available
-        for (let i = 2011; i < 2024; i++) {
-            buttonWidth = canvasWidth/(2023-2011+1)-buttonMargin;
-            let posX = (buttonWidth+(2023-2011+1)*buttonMargin/(2023-2011))*(i-2011);
-            ppmButtonYearArray.push(new PPMYEARBUTTON(sketch, buttonWidth, buttonHeigth, i, posX, imageSize+50));
-        }
-
-        lineOffset = imageSize+50+buttonHeigth+50;
 
         pm10Legend = sketch.createP("PM10 :");
         pm10Legend.parent("#ppmMeanEvolutionVisualizer");
@@ -323,6 +406,11 @@ let canvasPPMEvolution = function(sketch){
 
         o3UrbainValLegend = sketch.createP("");
         o3UrbainValLegend.parent("#ppmMeanEvolutionVisualizer");
+
+        scaleLabels = [pm10Legend, no2Legend, o3Legend, minPM10, maxPM10, minNO2, maxNO2, minO3, maxO3, valeurLimiteLegend,
+            pm10LimitValueLegend, no2LimitValueLegend, pm10RuralValLegend, no2RuralValLegend, o3RuralValLegend,
+            pm10SuburbainValLegend, no2SuburbainValLegend, o3SuburbainValLegend, pm10UrbainValLegend, no2UrbainValLegend, o3UrbainValLegend];
+        applyLabelsFontSize();
     }
     sketch.draw = function() {
         // Assigning values
@@ -332,31 +420,29 @@ let canvasPPMEvolution = function(sketch){
         // Setting background
         sketch.background('#F0F0F0');
 
-        if (document.querySelector("body").offsetWidth < 700) {
-            buttonMargin = 5;
-            canvasH = 450;
-            imagesMargin = 10;
+        // Room left of the lines for the names and the minimum values (fitted to the texts on narrow containers)
+        if (compactLayout) {
+            lineXOffset = Math.max(pm10Legend.size().width, no2Legend.size().width, o3Legend.size().width) + 6
+                + Math.max(minPM10.size().width, minNO2.size().width, minO3.size().width) + 10;
         }
         else {
-            buttonMargin = 10;
-            canvasH = 700;
-            imagesMargin = 50;
+            lineXOffset = 100;
         }
 
         // Displaying images and drawing shadow around
         sketch.drawingContext.shadowBlur = 30;
         sketch.drawingContext.shadowColor = sketch.color(ruralColor);
-        sketch.image(imgRural, 0, 0);
+        sketch.image(imgRuralDisplayed, 0, 0);
         ruralLegend.position((xCoordinate+imageSize/2)-ruralLegend.size().width/2, yCoordinate-25)
 
         sketch.drawingContext.shadowBlur = 30;
         sketch.drawingContext.shadowColor = sketch.color(suburbainColor);
-        sketch.image(imgSuburbain, canvasWidth/3+imagesMargin/2, 0);
+        sketch.image(imgSuburbainDisplayed, canvasWidth/3+imagesMargin/2, 0);
         suburbanLegend.position(xCoordinate+(canvasWidth)/2-suburbanLegend.size().width/2, yCoordinate-25)
 
         sketch.drawingContext.shadowBlur = 30;
         sketch.drawingContext.shadowColor = sketch.color(urbainColor);
-        sketch.image(imgUrbain, canvasWidth/3*2+imagesMargin, 0);
+        sketch.image(imgUrbainDisplayed, canvasWidth/3*2+imagesMargin, 0);
         urbanLegend.position(xCoordinate+canvasWidth-(imageSize/2)-urbanLegend.size().width/2, yCoordinate-25)
 
         sketch.drawingContext.shadowBlur = 0;
@@ -427,28 +513,28 @@ let canvasPPMEvolution = function(sketch){
             lineOffset+(borderHorizontalSize+50)*2+2, pm10LimitValueLegend, no2LimitValueLegend, xCoordinate, yCoordinate)
 
         valeurLimiteLegend.position(xCoordinate+40, yCoordinate+lineOffset+(borderHorizontalSize+50)*2+2+40-valeurLimiteLegend.size().height/2)
+
+        // Avoiding overlapping values on each line
+        let minLabelX = xCoordinate+lineXOffset-10;
+        let maxLabelX = xCoordinate+canvasWidth;
+        spreadPPMLabels([pm10RuralValLegend, pm10SuburbainValLegend, pm10UrbainValLegend, pm10LimitValueLegend], minLabelX, maxLabelX);
+        spreadPPMLabels([no2RuralValLegend, no2SuburbainValLegend, no2UrbainValLegend, no2LimitValueLegend], minLabelX, maxLabelX);
+        spreadPPMLabels([o3RuralValLegend, o3SuburbainValLegend, o3UrbainValLegend], minLabelX, maxLabelX);
     }
     sketch.windowResized = function() {
-        // rezising canvas with new width
-        canvasWidth = document.querySelector("#ppmMeanEvolutionVisualizer").offsetWidth;
-        sketch.resizeCanvas(canvasWidth, canvasH);
-
-        // Resizing images
-        imageSize = canvasWidth/3-50;
-        imgRural.resize(imageSize, imageSize);
-        imgSuburbain.resize(imageSize, imageSize);
-        imgUrbain.resize(imageSize, imageSize);
-
-        for (let i = 0; i < ppmButtonYearArray.length; i++) {
-            buttonWidth = canvasWidth/(2023-2011+1)-buttonMargin;
-            let posX = (buttonWidth+(2023-2011+1)*buttonMargin/(2023-2011))*(i);
-            ppmButtonYearArray[i].resize(buttonWidth, posX, imageSize+50);
+        // Resize events can arrive before the end of the setup
+        if (!canvas) {
+            return;
         }
+        // rezising canvas with new width, images and buttons
+        computeLayout();
+        applyLabelsFontSize();
+        sketch.resizeCanvas(canvasWidth, canvasH);
     }
 
     sketch.mousePressed = function() {
         // Check if mouse is inside of the button's range
-        if (sketch.mouseX > 0 && sketch.mouseX < canvasWidth && sketch.mouseY > imageSize+50 && sketch.mouseY < imageSize+50 + buttonHeigth) {
+        if (sketch.mouseX > 0 && sketch.mouseX < canvasWidth && sketch.mouseY > buttonsTop && sketch.mouseY < buttonsTop + buttonsHeight) {
             // When the mouse is pressed, we must check every single button
             let arrayCurrentlySelected = [];
             let arrayNewCurrentlySelected = [];

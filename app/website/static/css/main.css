@@ -11,15 +11,22 @@ body {
 
 .title {
     margin-top: 15px;
-    font-size: 4em;
+    /* Fluid on phones so that long words (« atmosphériques ») never break mid-word, 4em from 768px */
+    font-size: clamp(2rem, 10vw, 3.8rem);
     font-weight: bold;
     line-height: 1em;
 }
 
+@media (min-width: 768px) {
+    .title {
+        font-size: 4em;
+    }
+}
+
 .small_title {
-    font-size: 2em;
+    font-size: clamp(1.5rem, 1rem + 2.6vw, 2em);
     font-weight: bold;
-    line-height: 1em;
+    line-height: 1.15em;
     margin-top: 30px;
 }
 
@@ -110,4 +117,30 @@ video {
 .anim {
     text-align: center;
     margin-bottom: -0.4em !important;
+}
+
+/* Long reference URLs wrap anywhere instead of widening the page */
+.paragraph a {
+    overflow-wrap: anywhere;
+}
+
+/* Touch screens (and narrow windows) have no reliable hover: always show the labels of the image links */
+@media (hover: none), (max-width: 991.98px) {
+    .column:not(.button-quiz) .middle {
+        opacity: 1;
+    }
+
+    .column:not(.button-quiz) .middle .text {
+        display: inline-block;
+        padding: 0.3em 0.8em;
+        border-radius: 0.4em;
+        background-color: rgba(240, 240, 240, 0.9);
+    }
+}
+
+/* Phones: justified text leaves big gaps on narrow columns */
+@media (max-width: 575.98px) {
+    .paragraph:not(.anim):not(.fig) {
+        text-align: left;
+    }
 }
