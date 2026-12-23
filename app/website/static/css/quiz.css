@@ -111,11 +111,7 @@ body {
 }
 
 #footer {
-    position: absolute;
     margin-top: 5rem;
-    left: 50%;
-    right: 50%;
-    transform: translate(-50%, -50%);
 }
 
 .img-legend {
@@ -132,7 +128,10 @@ body {
 }
 
 .quiz-title {
-    margin-top: 15px;
+    margin-top: 2.25rem;
+    font-family: var(--gx-display);
+    font-weight: 700;
+    color: var(--gx-strong);
     font-size: clamp(1.9rem, 7vw, 2.9em);
     line-height: 1em;
 }
